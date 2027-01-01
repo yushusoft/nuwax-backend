@@ -75,6 +75,7 @@ import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.MessageType;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Service;
 import org.springframework.util.Assert;
@@ -191,6 +192,12 @@ public class ConversationApplicationServiceImpl extends AbstractTaskExecuteServi
 
     @Resource
     private ChatMessagePubSubService chatMessagePubSubService;
+
+    /**
+     * 本地无 Docker 沙箱时跳过工作空间推送，并与 AgentExecutor 模型降级配套使用。
+     */
+    @Value("${agent.task-agent.fallback-to-model:false}")
+    private boolean taskAgentFallbackToModel;
 
     @PostConstruct
     private void init() {
@@ -1505,7 +1512,10 @@ public class ConversationApplicationServiceImpl extends AbstractTaskExecuteServi
 
             PlatformEnvHookSupport.apply(hookArgs, hooksConfig, hookScripts);
 
-            if (agentContext.getConversation().getSandboxSessionId() == null || updateSkills[0] || agentStopped) {
+            if (taskAgentFallbackToModel) {
+                log.warn("Skip sandbox workspace/skills sync (agent.task-agent.fallback-to-model=true), agentId {}, conversationId {}",
+                        agentContext.getAgentConfig().getId(), agentContext.getConversationId());
+            } else if (agentContext.getConversation().getSandboxSessionId() == null || updateSkills[0] || agentStopped) {
                 log.info("Start creating workspace and pushing skills, agentId {}, conversationId {}, skillIds {}", agentContext.getAgentConfig().getId(), agentContext.getConversationId(), skillIds);
                 try {
                     CreateWorkspaceDto createWorkspaceDto = CreateWorkspaceDto.builder()
@@ -1525,7 +1535,7 @@ public class ConversationApplicationServiceImpl extends AbstractTaskExecuteServi
                 }
                 log.info("Create workspace and push skills completed, agentId {}, conversationId {}, skillIds {}", agentContext.getAgentConfig().getId(), agentContext.getConversationId(), skillIds);
             }
-            if (CollectionUtils.isNotEmpty(userAtSkillConfigs)) {
+            if (!taskAgentFallbackToModel && CollectionUtils.isNotEmpty(userAtSkillConfigs)) {
                 AddSkillsToWorkspaceDto addSkillsToWorkspaceDto = AddSkillsToWorkspaceDto.builder()
                         .userId(RequestContext.get().getUserId())
                         .cId(conversationDto.getId())

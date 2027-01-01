@@ -309,16 +309,8 @@ public class UserApplicationServiceImpl implements UserApplicationService {
     }
 
     @Override
-    public UserDto queryUserByPhoneOrEmailWithPassword(String phoneOrEmail, String password) {
-        User user;
-        if (phoneOrEmail.matches("^[a-zA-Z0-9._-]+@[a-zA-Z0-9_-]+(\\.[a-zA-Z0-9_-]+)+$")) {
-            user = userDomainService.queryByEmail(phoneOrEmail);
-        } else {
-            user = userDomainService.queryByPhone(phoneOrEmail);
-            if (user == null) {
-                user = userDomainService.queryByUserName(phoneOrEmail);
-            }
-        }
+    public UserDto queryUserByPhoneOrEmailWithPassword(String userName, String password) {
+        User user = userDomainService.queryByUserName(userName);
 
         if (user != null && (user.getPassword().equals(password) || user.getPassword().equals(MD5.StrongMD5Encode(password)))) {
             return convert(user);

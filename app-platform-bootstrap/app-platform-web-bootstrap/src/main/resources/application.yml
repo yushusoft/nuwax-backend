@@ -51,6 +51,7 @@ auth:
     - /v3/**
     - /api/user/login
     - /api/user/passwordLogin
+    - /api/user/register
     - /api/user/codeLogin
     - /api/user/mp/codeLogin
     - /api/user/code/send

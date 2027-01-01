@@ -15,6 +15,8 @@ public interface AuthService {
 
     String loginWithPassword(String emailOrPhone, String password);
 
+    String registerWithUsername(String userName, String password);
+
     UserDto getLoginUserInfo(String token);
 
     String refreshToken(String token);

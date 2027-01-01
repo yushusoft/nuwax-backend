@@ -59,7 +59,15 @@ public class UserController {
     @RequestMapping(path = "/passwordLogin", method = RequestMethod.POST)
     public ReqResult<LoginResDto> passwordLogin(@RequestBody PasswordLoginDto loginDto, HttpServletRequest request, HttpServletResponse response) {
         verifyCodeSendAndCheckService.checkCaptchaVerifyParam(buildCaptchaConfig(), loginDto.getCaptchaVerifyParam());
-        String token = authService.loginWithPassword(StringUtils.isBlank(loginDto.getPhone()) ? loginDto.getPhoneOrEmail() : loginDto.getPhone(), loginDto.getPassword());
+        String token = authService.loginWithPassword(loginDto.getUserName(), loginDto.getPassword());
+        return ReqResult.success(buildLoginResDto(token, request, response));
+    }
+
+    @Operation(summary = "用户名密码注册接口")
+    @RequestMapping(path = "/register", method = RequestMethod.POST)
+    public ReqResult<LoginResDto> register(@RequestBody UsernameRegisterDto registerDto, HttpServletRequest request, HttpServletResponse response) {
+        verifyCodeSendAndCheckService.checkCaptchaVerifyParam(buildCaptchaConfig(), registerDto.getCaptchaVerifyParam());
+        String token = authService.registerWithUsername(registerDto.getUserName().trim(), registerDto.getPassword());
         return ReqResult.success(buildLoginResDto(token, request, response));
     }
 

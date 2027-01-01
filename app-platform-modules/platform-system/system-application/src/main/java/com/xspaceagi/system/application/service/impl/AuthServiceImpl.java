@@ -9,7 +9,9 @@ import com.xspaceagi.system.infra.rpc.WeChatMpService;
 import com.xspaceagi.system.infra.verify.VerifyCodeSendAndCheckService;
 import com.xspaceagi.system.spec.common.RequestContext;
 import com.xspaceagi.system.spec.enums.CodeTypeEnum;
+import com.xspaceagi.system.spec.enums.ErrorCodeEnum;
 import com.xspaceagi.system.spec.exception.BizException;
+import com.xspaceagi.system.spec.exception.BizExceptionCodeEnum;
 import com.xspaceagi.system.spec.utils.I18nUtil;
 import com.xspaceagi.system.spec.utils.JwtUtils;
 import com.xspaceagi.system.spec.utils.RedisUtil;
@@ -125,14 +127,33 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    public String loginWithPassword(String emailOrPhone, String password) {
-        Assert.notNull(emailOrPhone, "emailOrPhone must be non-null");
-        UserDto userDto = userApplicationService.queryUserByPhoneOrEmailWithPassword(emailOrPhone, password);
+    public String loginWithPassword(String userName, String password) {
+        Assert.notNull(userName, "userName must be non-null");
+        UserDto userDto = userApplicationService.queryUserByPhoneOrEmailWithPassword(userName, password);
         if (userDto != null) {
             updateLastLoginTime(userDto);
             return createToken(userDto, UUID.randomUUID().toString().replace("-", ""));
         }
         throw new BizException(I18nUtil.systemMessage("Backend.Auth.Login.UserNotFoundOrPasswordError"));
+    }
+
+    @Override
+    public String registerWithUsername(String userName, String password) {
+        if (StringUtils.isBlank(userName) || StringUtils.isBlank(password)) {
+            throw BizException.of(ErrorCodeEnum.INVALID_PARAM, BizExceptionCodeEnum.systemParamRequired);
+        }
+        TenantConfigDto tenantConfigDto = (TenantConfigDto) RequestContext.get().getTenantConfig();
+        if (tenantConfigDto.getOpenRegister() != null && tenantConfigDto.getOpenRegister() == 0) {
+            throw new BizException(I18nUtil.systemMessage("Backend.Auth.Login.RegistrationClosed"));
+        }
+
+        UserDto userDto = new UserDto();
+        userDto.setUserName(userName);
+        userDto.setNickName(userName);
+        userDto.setPassword(password);
+        userApplicationService.add(userDto);
+        updateLastLoginTime(userDto);
+        return createToken(userDto, UUID.randomUUID().toString().replace("-", ""));
     }
 
     @Override

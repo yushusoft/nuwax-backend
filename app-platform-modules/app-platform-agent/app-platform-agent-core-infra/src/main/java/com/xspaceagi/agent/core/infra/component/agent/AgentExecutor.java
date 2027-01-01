@@ -56,6 +56,7 @@ import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.Assert;
 import reactor.core.Disposable;
@@ -92,6 +93,13 @@ public class AgentExecutor extends BaseComponent {
     private McpExecutor mcpExecutor;
 
     private PluginExecutor pluginExecutor;
+
+    /**
+     * 本地无 Docker 沙箱时，通用型 TaskAgent 降级为直接调用模型对话。
+     * 仅建议在 application-dev.yml 中开启，生产环境保持 false。
+     */
+    @Value("${agent.task-agent.fallback-to-model:false}")
+    private boolean taskAgentFallbackToModel;
 
     @Autowired
     public void setConversationApplicationService(ConversationApplicationService conversationApplicationService) {
@@ -317,12 +325,15 @@ public class AgentExecutor extends BaseComponent {
             }
         });
         Flux<CallMessage> callMessageFlux;
-        if ("TaskAgent".equals(agentContext.getAgentConfig().getType())) {
+        if ("TaskAgent".equals(agentContext.getAgentConfig().getType()) && !taskAgentFallbackToModel) {
             // 替换工具技能名称占位符
             agentContext.setMessage(ModelInvoker.resetToolBlock(componentConfigList, agentContext.getMessage()));
             agentContext.getAgentConfig().setSystemPrompt(ModelInvoker.resetToolBlock(componentConfigList, agentContext.getAgentConfig().getSystemPrompt()));
             callMessageFlux = sandboxAgentClient.chat(agentContext);
         } else {
+            if ("TaskAgent".equals(agentContext.getAgentConfig().getType()) && taskAgentFallbackToModel) {
+                log.warn("TaskAgent sandbox unavailable locally; fallback to modelInvoker (agent.task-agent.fallback-to-model=true)");
+            }
             callMessageFlux = modelInvoker.invoke(modelContext);
         }
 

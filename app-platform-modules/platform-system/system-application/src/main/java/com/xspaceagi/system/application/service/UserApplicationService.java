@@ -16,7 +16,7 @@ public interface UserApplicationService {
 
     UserDto queryById(Long userId);
 
-    UserDto queryUserByPhoneOrEmailWithPassword(String phoneOrEmail, String password);
+    UserDto queryUserByPhoneOrEmailWithPassword(String userName, String password);
 
     UserDto queryUserByPhone(String phone);
 
